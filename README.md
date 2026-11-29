@@ -46,6 +46,8 @@ flowchart LR
 - `PUT /products` - update a product
 - `DELETE /products/{id}` - delete a product
 
+The catalog seeds itself with 25 sample products across 8 categories (smart phones, laptops, tablets, headphones, smart watches, cameras, gaming and accessories) on the first run against an empty database - see `Data/CatalogInitialData.cs`.
+
 ### Basket.API endpoints
 
 - `GET /basket/{userName}` - get a user's basket
