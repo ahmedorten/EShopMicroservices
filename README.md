@@ -1,14 +1,25 @@
 # EShopMicroservices
 
-E-commerce backend built with ASP.NET Core 8 following a microservices architecture.
+E-commerce backend built with ASP.NET Core 8 following a microservices architecture. Each service is independently deployable, exposes minimal HTTP APIs with Carter, follows CQRS with MediatR, and owns its own PostgreSQL database through Marten.
 
-## Overview
+## Architecture
 
-- **Microservices architecture** - each service is independently deployable and owns its own data
+```mermaid
+flowchart LR
+    Client([Client]) -->|HTTP| Catalog[Catalog.API]
+    Client -->|HTTP| Basket[Basket.API]
+    Catalog --> CatalogDB[(CatalogDb<br/>PostgreSQL)]
+    Basket --> BasketDB[(BasketDb<br/>PostgreSQL)]
+    Catalog -.-> BB[BuildingBlocks<br/>CQRS abstractions]
+    Basket -.-> BB
+```
+
+- **Microservices architecture** - each service is independently deployable and owns its own data (database-per-service)
 - **Vertical Slice Architecture** - features are organized as self-contained Endpoint + Handler pairs
 - **CQRS with MediatR** - commands and queries separated through shared BuildingBlocks abstractions
 - **Minimal APIs with Carter** - lightweight, modular HTTP endpoints
-- **Containerized with Docker** - multi-stage Dockerfile for optimized production images
+- **Marten over PostgreSQL** - document-style persistence on top of PostgreSQL
+- **Containerized with Docker** - multi-stage Dockerfiles and Docker Compose orchestration
 
 ## Tech stack
 
@@ -16,59 +27,80 @@ E-commerce backend built with ASP.NET Core 8 following a microservices architect
 - Carter 8
 - MediatR 12
 - Mapster 7
-- Docker
+- Marten 7 (PostgreSQL)
+- Docker / Docker Compose
+
+## Services
+
+| Service | Responsibility | Database | Port (compose) |
+| --- | --- | --- | --- |
+| Catalog.API | Product catalog CRUD | CatalogDb (PostgreSQL) | 6000 |
+| Basket.API | Shopping basket per user | BasketDb (PostgreSQL) | 6001 |
+
+### Catalog.API endpoints
+
+- `GET /products` - list all products
+- `GET /products/{id}` - get a product by id
+- `GET /products/category/{category}` - get products by category
+- `POST /products` - create a product
+- `PUT /products` - update a product
+- `DELETE /products/{id}` - delete a product
+
+### Basket.API endpoints
+
+- `GET /basket/{userName}` - get a user's basket
+- `POST /basket` - create or update a basket
+- `DELETE /basket/{userName}` - delete a user's basket
 
 ## Solution structure
 
 ```
 src/
 ├── BuildingBlocks/
-│   └── BuildingBlocks/        Shared CQRS abstractions (ICommand, IQuery, ICommandHandler, IQueryHandler)
+│   └── BuildingBlocks/            Shared CQRS abstractions (ICommand, IQuery, ICommandHandler, IQueryHandler)
 └── Services/
-    └── Catalog/
-        └── Catalog.API/       Product catalog microservice
-            ├── Models/        Product entity
-            └── Products/      Feature slices (Create, Get, Update, Delete products)
+    ├── Catalog/
+    │   └── Catalog.API/           Product catalog microservice
+    │       ├── Models/            Product entity
+    │       ├── Products/          Feature slices (Create, Get, Update, Delete products)
+    │       └── Data/              Marten seed data for development
+    └── Basket/
+        └── Basket.API/            Shopping basket microservice
+            ├── Models/            ShoppingCart, ShoppingCartItem
+            └── Basket/            Feature slices (Get, Store, Delete basket)
 ```
-
-## Catalog.API
-
-The Catalog service manages the product catalog. Each operation is implemented as a Carter endpoint with a MediatR handler:
-
-- List all products
-- Get a product by id
-- Get products by category
-- Create a product
-- Update a product
-- Delete a product
 
 ## Getting started
 
 ### Prerequisites
 
 - .NET 8 SDK
-- Docker Desktop (for the containerized run)
+- Docker Desktop
 
-### Run locally
+### Run everything with Docker Compose
 
 ```bash
-dotnet run --project src/Services/Catalog/Catalog.API
+docker compose up --build
 ```
 
-### Run with Docker
+This starts PostgreSQL for both services, then Catalog.API on http://localhost:6000 and Basket.API on http://localhost:6001.
+
+### Run a single service locally
 
 ```bash
-docker build -f src/Services/Catalog/Catalog.API/Dockerfile -t catalog-api src
-docker run -p 8080:8080 catalog-api
+# PostgreSQL for the catalog
+docker run -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=CatalogDb -p 5432:5432 postgres
+
+dotnet run --project src/Services/Catalog/Catalog.API
 ```
 
 ## Roadmap
 
-- Basket, Discount and Ordering services
-- Marten/PostgreSQL persistence per service
+- Discount.API (gRPC) and Ordering.API services
 - RabbitMQ event bus for async communication between services
 - YARP API Gateway
-- Docker Compose orchestration
+- FluentValidation pipeline behaviors in BuildingBlocks
+- Redis caching for the basket
 
 ## License
 
